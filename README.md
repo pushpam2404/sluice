@@ -23,11 +23,12 @@ sit between steps, failures stop the run, and every error says which row, which
 column, and what to do about it.
 
 ```
-CheckFailed: check 'unique' failed: 1 problem(s) in 4,812 rows
-    - row 3,109: 'customer_id' = '70412' already appeared on row 882
+CheckFailed: check 'unique' failed: 1 problem(s) in 7 rows
+    - row 7: 'customer_id' = '1001' already appeared on row 1
 ```
 
-Not `KeyError: 'customer_id'`.
+That is what the shipped `pipelines/customers.toml` prints if one customer row
+is duplicated in the CSV: the row, the value, and where it first appeared.
 
 ---
 
@@ -38,11 +39,11 @@ Python 3.11 or newer. Nothing else — no dependencies, no install step.
 ```bash
 git clone https://github.com/pushpam2404/sluice.git
 cd sluice
-python -m sluice run pipelines/customers.toml -v
+python -m sluice run pipelines/customers.toml
 ```
 
 ```
-[  0.00s] info  pipeline 'customers' starting (run 5b0e395c1409)
+[  0.00s] info  pipeline 'customers' starting (run a5b06b5ca49f)
 [  0.00s] info  1/7 read_csv: 0 -> 6 rows
 [  0.00s] info  2/7 row_count: passed on 6 rows
 [  0.00s] info  3/7 rename_columns: 6 -> 6 rows
@@ -50,7 +51,8 @@ python -m sluice run pipelines/customers.toml -v
 [  0.00s] info  5/7 unique: passed on 6 rows
 [  0.00s] info  6/7 filter_rows: 6 -> 4 rows
 [  0.00s] info  wrote 4 rows to warehouse.db:customers
-[  0.01s] info  pipeline 'customers' finished: 4 rows in 0.01s
+[  0.00s] info  7/7 write_sqlite: 4 -> 4 rows
+[  0.00s] info  pipeline 'customers' finished: 4 rows in 0.00s
 ```
 
 Every stage says what went in and what came out. A row that disappears is a row
@@ -60,7 +62,8 @@ you can account for.
 
 ## A pipeline
 
-One TOML file. Stages run top to bottom.
+One TOML file. Stages run top to bottom. This is `pipelines/customers.toml`, the
+example that ships with the repo.
 
 ```toml
 name = "customers"
@@ -75,11 +78,20 @@ min = 1                      # refuse to carry on with an empty extract
 
 [[stage]]
 use     = "rename_columns"
-mapping = { cust_id = "customer_id" }
+mapping = { cust_id = "customer_id", full_name = "name" }
 
 [[stage]]
 use     = "not_null"
 columns = ["customer_id", "email"]
+
+[[stage]]
+use    = "unique"
+column = "customer_id"
+
+[[stage]]
+use    = "filter_rows"
+column = "status"
+equals = "active"
 
 [[stage]]
 use      = "write_sqlite"
@@ -94,7 +106,8 @@ of three stages later.
 ```bash
 python -m sluice stages            # everything available
 python -m sluice explain read_csv  # what one does
-python -m sluice run x.toml --dry-run
+python -m sluice run pipelines/customers.toml --dry-run   # everything except the write
+python -m sluice run pipelines/customers.toml -v          # debug lines and counters
 ```
 
 ---

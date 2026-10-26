@@ -28,12 +28,12 @@ open source for the first time. That shapes how we behave.
 ## Scope
 
 This applies in all project spaces — issues, pull requests, commit messages,
-code reviews and commit messages — anywhere this project is discussed.
+code reviews — anywhere this project is discussed.
 
 ## Reporting
 
 If you experience or witness something, message the maintainer directly on
-GitHub — the handle is in CONTRIBUTING.md. Reports are handled confidentially..
+GitHub — the handle is in CONTRIBUTING.md. Reports are handled confidentially.
 
 You will be believed, you will not be asked to justify why it bothered you, and
 you will not be pushed to interact with the person involved.

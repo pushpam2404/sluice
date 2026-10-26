@@ -8,7 +8,7 @@ Instead, either:
 
 - Use GitHub's [private vulnerability reporting](../../security/advisories/new)
   (the **Security** tab → **Report a vulnerability**), or
-- Or message the maintainer directly on GitHub. Please do not post the
+- Message the maintainer directly on GitHub. Please do not post the
   details in a public issue.
 
 Please include:
