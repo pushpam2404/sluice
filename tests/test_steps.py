@@ -11,7 +11,14 @@ import sqlite3
 import pytest
 
 from sluice.errors import StepError
-from sluice.steps import filter_rows, read_csv, read_json, rename_columns, write_sqlite
+from sluice.steps import (
+    filter_rows,
+    read_csv,
+    read_json,
+    rename_columns,
+    trim_whitespace,
+    write_sqlite,
+)
 
 
 class TestReadCsv:
@@ -147,3 +154,28 @@ class TestWriteSqlite:
     def test_empty_input_warns_rather_than_silently_doing_nothing(self, ctx, tmp_path):
         write_sqlite.run([], {"database": str(tmp_path / "w.db"), "table": "t"}, ctx)
         assert "0 rows" in ctx.stream.getvalue()
+
+
+class TestTrimWhitespace:
+    def test_all_values_without_mutation(self, ctx):
+        rows = [{" name ": " A  B ", "n": 2, "empty": None, "status": " open "}]
+        result = trim_whitespace.run(rows, {}, ctx)
+        assert result == [{" name ": "A  B", "n": 2, "empty": None, "status": "open"}]
+        assert result is not rows and rows[0]["status"] == " open "
+        assert ctx.counters["values_trimmed"] == 2
+
+    def test_select_original_columns_before_renaming(self, ctx):
+        opts = {"columns": [" a "], "trim_headers": True}
+        rows = [{" a ": " x ", " b ": " y "}, {" a ": "z"}]
+        assert trim_whitespace.run(rows, opts, ctx) == [{"a": "x", "b": " y "}, {"a": "z"}]
+        assert ctx.counters["values_trimmed"] == 1
+
+    def test_colliding_headers(self, ctx):
+        with pytest.raises(StepError, match="duplicate column 'a'"):
+            trim_whitespace.run([{" a": "x", "a": "y"}], {"trim_headers": True}, ctx)
+
+    def test_bad_options(self, ctx):
+        with pytest.raises(StepError, match="columns"):
+            trim_whitespace.run([], {"columns": "status"}, ctx)
+        with pytest.raises(StepError, match="trim_headers"):
+            trim_whitespace.run([], {"trim_headers": "false"}, ctx)
