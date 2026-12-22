@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from sluice.checks import not_null, row_count, unique
+from sluice.checks import composite_unique, not_null, row_count, unique
 from sluice.errors import ConfigError
 
 
@@ -92,3 +92,30 @@ class TestRowCount:
     def test_needs_at_least_one_bound(self, rows, ctx):
         with pytest.raises(ConfigError):
             row_count.check(rows, {}, ctx)
+
+
+class TestCompositeUnique:
+    def test_distinct_tuples_even_with_shared_parts(self, ctx):
+        rows = [{"a": "x", "b": "y|z"}, {"a": "x|y", "b": "z"}, {"a": "x", "b": "z"}]
+        assert composite_unique.check(rows, {"columns": ["a", "b"]}, ctx) == []
+
+    def test_three_columns_report_first_row_and_values(self, ctx):
+        key = {"a": "x", "b": "y", "c": "z"}
+        rows = [key, {**key, "c": "other"}, key.copy(), key.copy()]
+        problems = composite_unique.check(rows, {"columns": ["a", "b", "c"]}, ctx)
+        assert problems == [
+            f"row {i}: a='x', b='y', c='z' already appeared on row 1" for i in (3, 4)
+        ]
+
+    def test_missing_column_is_distinct_from_explicit_null(self, ctx):
+        rows = [{"a": 1}, {"a": 1, "b": None}, {"a": 1, "b": "None"}, {"a": 1, "b": None}]
+        problems = composite_unique.check(rows, {"columns": ["a", "b"]}, ctx)
+        assert problems == [
+            "row 1: no column 'b'",
+            "row 4: a='1', b=None already appeared on row 2",
+        ]
+
+    @pytest.mark.parametrize("columns", [None, "ab", ["a"], ["a", "a"], ["a", 2]])
+    def test_requires_distinct_column_names(self, columns, ctx):
+        with pytest.raises(ConfigError, match="composite_unique"):
+            composite_unique.check([], {"columns": columns}, ctx)
